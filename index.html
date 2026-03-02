@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>1-100 数字大冒险 PK 赛</title>
+    <style>
+        :root {
+            --bg-color: #fff9e6;
+            --cat-color: #ffb7b2;
+            --dog-color: #b2e2f2;
+            --font-main: "Comic Sans MS", "幼圆", sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            font-family: var(--font-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        h1 { color: #ff9aa2; margin-top: 20px; text-shadow: 2px 2px #fff; }
+
+        .setup-zone {
+            margin: 10px;
+            background: white;
+            padding: 15px;
+            border-radius: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .game-container {
+            display: flex;
+            width: 100vw;
+            height: 70vh;
+            gap: 10px;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        .player-side {
+            flex: 1;
+            border-radius: 30px;
+            position: relative;
+            display: flex;
+            flex-wrap: wrap;
+            align-content: flex-start;
+            padding: 15px;
+            border: 5px dashed white;
+            background: rgba(255,255,255,0.5);
+            overflow: hidden;
+        }
+
+        #p1-side { border-color: var(--cat-color); }
+        #p2-side { border-color: var(--dog-color); }
+
+        .status-bar {
+            width: 100%;
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #555;
+        }
+
+        .num-btn {
+            width: 60px;
+            height: 60px;
+            margin: 5px;
+            border-radius: 50%;
+            border: none;
+            background: white;
+            box-shadow: 0 4px 0 #ddd;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .num-btn:active { transform: scale(0.9); }
+
+        #p1-side .num-btn { color: #ff6b6b; border: 2px solid var(--cat-color); }
+        #p2-side .num-btn { color: #48dbfb; border: 2px solid var(--dog-color); }
+
+        .wrong { background-color: #ff6b6b !important; color: white !important; animation: shake 0.3s; }
+        .correct { visibility: hidden; }
+
+        @keyframes shake {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(5px); }
+            50% { transform: translateX(-5px); }
+            100% { transform: translateX(0); }
+        }
+
+        .btn-start {
+            background: #ff9aa2;
+            color: white;
+            border: none;
+            padding: 10px 30px;
+            font-size: 20px;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #e0838a;
+        }
+
+        .btn-start:hover { background: #ffb7b2; }
+
+        .winner-overlay {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 40px;
+            border-radius: 40px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.2);
+            text-align: center;
+            display: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🐾 数字大冒险 PK 赛 🐾</h1>
+
+    <div class="setup-zone">
+        范围：<input type="number" id="maxNum" value="10" min="5" max="100" style="width: 50px;">
+        模式：
+        <select id="gameMode">
+            <option value="up">顺序 (1 → 100)</option>
+            <option value="down">逆序 (100 → 1)</option>
+        </select>
+        <button class="btn-start" onclick="startGame()">开始挑战！</button>
+    </div>
+
+    <div class="game-container">
+        <div id="p1-side" class="player-side">
+            <div class="status-bar">🐱 小猫队 | 目标: <span id="p1-target">--</span></div>
+            <div id="p1-board" style="display:contents"></div>
+        </div>
+
+        <div id="p2-side" class="player-side">
+            <div class="status-bar">🐶 小狗队 | 目标: <span id="p2-target">--</span></div>
+            <div id="p2-board" style="display:contents"></div>
+        </div>
+    </div>
+
+    <div id="winnerBox" class="winner-overlay">
+        <h2 id="winnerText" style="font-size: 40px;">🎉 恭喜赢了！</h2>
+        <button class="btn-start" onclick="location.reload()">再玩一次</button>
+    </div>
+
+    <script>
+        let p1Current, p2Current, maxN, mode;
+
+        function startGame() {
+            maxN = parseInt(document.getElementById('maxNum').value);
+            mode = document.getElementById('gameMode').value;
+            
+            p1Current = mode === 'up' ? 1 : maxN;
+            p2Current = mode === 'up' ? 1 : maxN;
+
+            renderBoard('p1', maxN);
+            renderBoard('p2', maxN);
+            
+            updateTarget('p1');
+            updateTarget('p2');
+            
+            document.querySelector('.setup-zone').style.display = 'none';
+        }
+
+        function renderBoard(player, n) {
+            const board = document.getElementById(`${player}-board`);
+            board.innerHTML = '';
+            
+            // 生成随机排序的数字数组
+            let nums = [];
+            for(let i=1; i<=n; i++) nums.push(i);
+            nums.sort(() => Math.random() - 0.5);
+
+            nums.forEach(num => {
+                const btn = document.createElement('button');
+                btn.className = 'num-btn';
+                btn.innerText = num;
+                btn.onclick = () => checkNum(player, num, btn);
+                board.appendChild(btn);
+            });
+        }
+
+        function checkNum(player, clickedNum, btn) {
+            let current = (player === 'p1') ? p1Current : p2Current;
+            
+            if (clickedNum === current) {
+                btn.classList.add('correct');
+                if (mode === 'up') {
+                    if (player === 'p1') p1Current++; else p2Current++;
+                } else {
+                    if (player === 'p1') p1Current--; else p2Current--;
+                }
+                
+                updateTarget(player);
+                checkWin(player);
+            } else {
+                btn.classList.add('wrong');
+                setTimeout(() => btn.classList.remove('wrong'), 300);
+            }
+        }
+
+        function updateTarget(player) {
+            let val = (player === 'p1') ? p1Current : p2Current;
+            document.getElementById(`${player}-target`).innerText = val;
+            
+            // 检查是否越界（结束）
+            if(mode === 'up' && val > maxN) document.getElementById(`${player}-target`).innerText = "完成！";
+            if(mode === 'down' && val < 1) document.getElementById(`${player}-target`).innerText = "完成！";
+        }
+
+        function checkWin(player) {
+            let val = (player === 'p1') ? p1Current : p2Current;
+            let finished = (mode === 'up') ? (val > maxN) : (val < 1);
+            
+            if (finished) {
+                const winnerName = (player === 'p1') ? "🐱 小猫队" : "🐶 小狗队";
+                document.getElementById('winnerText').innerText = `🎉 赢家是: ${winnerName}!`;
+                document.getElementById('winnerBox').style.display = 'block';
+            }
+        }
+    </script>
+</body>
+</html>
